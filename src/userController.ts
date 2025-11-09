@@ -24,22 +24,43 @@ const sendIpcRequest = (type: string, payload?: unknown): Promise<unknown> => {
     const requestId = Math.random().toString(36).substring(2, 15) + Date.now();
     const message = { type, payload, requestId, from: 'worker' };
 
+    let timeoutId: NodeJS.Timeout | null = null;
+
     const onMessageHandler = (response: PrimaryIPCResponse) => {
-      if (response.requestId === requestId && response.from === 'primary') {
-        process.removeListener('message', onMessageHandler);
-        if (response.error) {
-          reject(
-            new Error(
-              response.error.message || 'IPC request failed in primary process',
-            ),
-          );
-        } else {
-          resolve(response.payload);
+      try {
+        if (response && response.requestId === requestId && response.from === 'primary') {
+          if (timeoutId) clearTimeout(timeoutId);
+          process.removeListener('message', onMessageHandler);
+          if (response.error) {
+            return reject(
+              new Error(
+                response.error.message || 'IPC request failed in primary process',
+              ),
+            );
+          }
+          return resolve(response.payload);
         }
+      } catch (err) {
+        process.removeListener('message', onMessageHandler);
+        if (timeoutId) clearTimeout(timeoutId);
+        return reject(err instanceof Error ? err : new Error(String(err)));
       }
     };
+
     process.on('message', onMessageHandler);
-    process.send(message);
+
+    try {
+      process.send(message);
+    } catch (err) {
+      process.removeListener('message', onMessageHandler);
+      return reject(new Error('Failed to send IPC message to primary process'));
+    }
+
+    const timeoutMs = 5000;
+    timeoutId = setTimeout(() => {
+      process.removeListener('message', onMessageHandler);
+      return reject(new Error('IPC request timed out'));
+    }, timeoutMs);
   });
 };
 

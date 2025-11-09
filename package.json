@@ -5,7 +5,7 @@
   "author": "AlreadyBored",
   "license": "MIT",
   "engines": {
-    "node": ">=22.14.0"
+    "node": ">=24.0.0"
   },
   "scripts": {
     "format": "prettier --write \"src/**/*.ts\"",
@@ -13,7 +13,7 @@
     "test": "jest --silent",
     "test:multi": "npm run build && jest --silent",
     "test:verbose": "jest",
-    "build": "if exist dist (rd /s /q dist) && tsc",
+  "build": "rm -rf dist && tsc",
     "start:dev": "ts-node-dev --respawn src/index.ts",
     "start:prod": "npm run build && node dist/index.js",
     "start:multi": "cross-env CLUSTER_MODE=true ts-node src/index.ts",
